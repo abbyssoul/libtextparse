@@ -105,8 +105,11 @@ class LibtextparseConan(ConanFile):
 
     def generate(self):
         tc = CMakeToolchain(self)
+        tc.cache_variables["TEXTPARSE_VERSION"] = str(self.version)
+        tc.variables["TEXTPARSE_VERSION"] = str(self.version)
         tc.cache_variables["PKG_CONFIG"] = False
         tc.cache_variables["TEXTPARSE_BUILD_TESTS"] = self._with_tests
+        tc.variables["TEXTPARSE_BUILD_TESTS"] = self._with_tests
         tc.cache_variables["TEXTPARSE_BUILD_EXAMPLES"] = False
         tc.generate()
 

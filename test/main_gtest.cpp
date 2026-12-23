@@ -17,14 +17,23 @@
  * Unit Test Suit
  * @file: GTest entry point
  *******************************************************************************/
-#include <gtest/gtest.h>
 #include "ci/teamcity_gtest.h"
+#include <clocale>
+#include <cstdlib>
+#include <gtest/gtest.h>
 
 int main(int argc, char **argv) {
 
-    testing::InitGoogleTest(&argc, argv);
+	// Locale changes are confined to this test process. Fail if the requested locale is unavailable.
+	if (auto const* locale = std::getenv("TEXTPARSE_TEST_LOCALE")) {
+		if (!std::setlocale(LC_NUMERIC, locale)) {
+			return EXIT_FAILURE;
+		}
+	}
 
-    // to do: Figure out what to do with this.
+	testing::InitGoogleTest(&argc, argv);
+
+	// to do: Figure out what to do with this.
     if (jetbrains::teamcity::underTeamcity()) {
         auto& listeners = testing::UnitTest::GetInstance()->listeners();
 

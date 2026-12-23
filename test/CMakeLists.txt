@@ -3,6 +3,7 @@ set(TEST_SOURCE_FILES
         ci/teamcity_messages.cpp
         ci/teamcity_gtest.cpp
         test_parse.cpp
+        test_noAllocation.cpp
     )
 
 find_package(GTest REQUIRED)
@@ -14,6 +15,11 @@ target_link_libraries(test_${PROJECT_NAME}
     GTest::gtest
     $<$<PLATFORM_ID:Linux>:rt>
     )
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT BUILD_SHARED_LIBS)
+  target_link_options(test_${PROJECT_NAME} PRIVATE "LINKER:--wrap=malloc")
+  target_compile_definitions(test_${PROJECT_NAME} PRIVATE TEXTPARSE_WRAP_MALLOC)
+endif()
 
 # Windows has no RPATH: put the library DLL next to the test so the loader finds it.
 # A missing DLL raises a "DLL not found" system dialog, which blocks forever on a CI runner.

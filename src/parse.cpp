@@ -20,15 +20,10 @@
  ******************************************************************************/
 #include "textparse/parse.hpp"
 
-#include <cerrno>
-#include <cstdlib>  // strtof, strtod
-#include <cstring>  // memcpy
+#include <charconv>
 #include <limits>
+#include <system_error>
 #include <type_traits>
-
-#if __has_include(<charconv>)
-#include <charconv>  // std::from_chars
-#endif
 
 
 using namespace textparse;
@@ -181,48 +176,17 @@ parseFloating(StringView text, StringView tag) noexcept {
 		}
 	}
 
-// TEXTPARSE_USE_STRTOD forces the fallback below, to test it where std::from_chars is available.
-#if defined(__cpp_lib_to_chars) && __cpp_lib_to_chars >= 201611L && !defined(TEXTPARSE_USE_STRTOD)
 	T value{};
-	auto const [end, ec] = std::from_chars(first, last, value);
+	auto const [end, ec] = std::from_chars(first, last, value, std::chars_format::general);
+	// As for integers, junk anywhere in the view takes precedence over range errors.
+	if (end != last || ec == std::errc::invalid_argument) {
+		return makeParseError(ParseError::InvalidCharacter, tag);
+	}
 	if (ec == std::errc::result_out_of_range) {
 		return makeParseError(ParseError::OutOfRange, tag);
 	}
-	if (ec != std::errc{} || end != last) {
-		return makeParseError(ParseError::InvalidCharacter, tag);
-	}
 
 	return Ok(value);
-#else
-	// No floating point std::from_chars (as in older libc++): strtod needs a NUL-terminated copy.
-	// strtod skips leading whitespace and reads hexadecimal floats: reject both to match std::from_chars.
-	char buffer[128];
-	auto const size = static_cast<size_t>(last - first);
-	if (size >= sizeof(buffer) || *first == ' ' || *first == '\t' || *first == '\n' || *first == '\r' ||
-		(size > 1 && first[0] == '0' && (first[1] == 'x' || first[1] == 'X'))) {
-		return makeParseError(ParseError::InvalidCharacter, tag);
-	}
-	memcpy(buffer, first, size);
-	buffer[size] = 0;
-
-	errno = 0;
-	char* end = nullptr;
-	T value{};
-	if constexpr (std::is_same_v<T, float32>) {
-		value = strtof(buffer, &end);
-	} else {
-		value = strtod(buffer, &end);
-	}
-
-	if (end != buffer + size) {
-		return makeParseError(ParseError::InvalidCharacter, tag);
-	}
-	if (errno == ERANGE) {
-		return makeParseError(ParseError::OutOfRange, tag);
-	}
-
-	return Ok(value);
-#endif
 }
 
 }  // anonymous namespace

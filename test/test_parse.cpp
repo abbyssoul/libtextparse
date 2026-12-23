@@ -19,21 +19,26 @@
 
 #include <gtest/gtest.h>
 
+#include <charconv>
+#include <cmath>
+#include <cstring>
 #include <initializer_list>
 #include <limits>
+#include <type_traits>
 
 
 using namespace textparse;
 using Solace::float32;
 using Solace::float64;
-using Solace::int8;
 using Solace::int16;
 using Solace::int32;
 using Solace::int64;
+using Solace::int8;
 using Solace::StringView;
-using Solace::uint8;
+using Solace::uint16;
 using Solace::uint32;
 using Solace::uint64;
+using Solace::uint8;
 
 
 namespace {
@@ -177,5 +182,109 @@ TEST(TestSplitFirst, multiCharacterDelimiterAndEdges) {
 TEST(TestParseError, hasAMessage) {
 	auto const result = parseInt32("x");
 	ASSERT_TRUE(result.isError());
-	EXPECT_FALSE(result.getError().toString().empty());
+	EXPECT_EQ("text is not a valid value", result.getError().toString().view());
+}
+
+namespace {
+
+// Build the first unrepresentable decimal in the character buffer, even for uint64.
+template <typename T>
+void
+checkBoundary(T limit) {
+	char	   buffer[32]{};
+	auto const encoded = std::to_chars(buffer, buffer + sizeof(buffer), limit);
+	ASSERT_EQ(std::errc{}, encoded.ec);
+	auto const size = static_cast<StringView::size_type>(encoded.ptr - buffer);
+	auto const text = StringView{buffer, size};
+	ASSERT_EQ(limit, parse<T>(text).unwrap());
+
+	// No integer type here has a minimum or maximum magnitude ending in 9.
+	ASSERT_LT(buffer[size - 1], '9');
+	++buffer[size - 1];
+	expectError(parse<T>(text), ParseError::OutOfRange);
+	buffer[size] = '!';
+	expectError(parse<T>(StringView{buffer, size + 1U}), ParseError::InvalidCharacter);
+}
+
+
+template <typename T>
+void
+checkInteger() {
+	checkBoundary((std::numeric_limits<T>::max)());
+	if constexpr (std::is_signed_v<T>) {
+		checkBoundary((std::numeric_limits<T>::min)());
+	} else {
+		expectError(parse<T>("-1"), ParseError::InvalidCharacter);
+	}
+
+	// Adjacent digits are deliberately part of the backing store, never the view.
+	char const digits[] = {'9', '0', '1', '2', '7', '8', '2', '5', '6', '4', '2'};
+	for (StringView::size_type first = 0; first < sizeof(digits); ++first) {
+		uint64 expected = 0;
+		for (StringView::size_type last = first; last < sizeof(digits); ++last) {
+			expected		  = expected * 10 + static_cast<uint64>(digits[last] - '0');
+			auto const result = parse<T>(StringView{digits + first, last - first + 1U});
+			if (expected > static_cast<uint64>((std::numeric_limits<T>::max)())) {
+				expectError(result, ParseError::OutOfRange);
+			} else {
+				ASSERT_TRUE(result);
+				EXPECT_EQ(static_cast<T>(expected), *result);
+			}
+		}
+	}
+}
+
+
+template <typename T>
+void
+checkFloatingGrammar() {
+	for (auto const* text : {"-0x1p2", "+0X1P2", "0x1p2", "\v1.5", "\f1.5", "\r1", "\n1", "\t1", "+ 1", "1,5",
+							 "1e99999x", "1e-99999!", "1e", "-+1", "+-1", "1.0 "}) {
+		SCOPED_TRACE(text);
+		expectError(parse<T>(text), ParseError::InvalidCharacter);
+	}
+	expectError(parse<T>(StringView{"1\0.5", 4}), ParseError::InvalidCharacter);
+	expectError(parse<T>("1e99999"), ParseError::OutOfRange);
+	expectError(parse<T>("-1e-99999"), ParseError::OutOfRange);
+	EXPECT_TRUE(std::signbit(parse<T>("-0.0").unwrap()));
+	EXPECT_TRUE(std::isnan(parse<T>("NaN").unwrap()));
+	EXPECT_TRUE(std::isinf(parse<T>("-Inf").unwrap()));
+	char const digits[] = {'9', '+', '1', '.', '5', '9'};
+	EXPECT_EQ(T{1.5}, parse<T>(StringView{digits + 1, 4}).unwrap());
+
+	char buffer[StringView::MaxSize];
+	std::memset(buffer, '0', sizeof(buffer));
+	buffer[0] = '1';
+	buffer[1] = '.';
+	for (auto const size : {127U, 128U, 129U, static_cast<unsigned>(sizeof(buffer))}) {
+		EXPECT_EQ(T{1}, parse<T>(StringView{buffer, size}).unwrap());
+	}
+}
+
+}  // namespace
+
+
+TEST(TestParseInteger, everyWidthAndSubview) {
+	checkInteger<int8>();
+	checkInteger<uint8>();
+	checkInteger<int16>();
+	checkInteger<uint16>();
+	checkInteger<int32>();
+	checkInteger<uint32>();
+	checkInteger<int64>();
+	checkInteger<uint64>();
+}
+
+
+TEST(TestParseFloat, exactGrammarForBothWidths) {
+	checkFloatingGrammar<float32>();
+	checkFloatingGrammar<float64>();
+}
+
+
+TEST(TestParseFloat, representableSubnormalsAndUnderflow) {
+	EXPECT_EQ(std::numeric_limits<float32>::denorm_min(), parseFloat32("1.40129846e-45").unwrap());
+	EXPECT_EQ(std::numeric_limits<float64>::denorm_min(), parseFloat64("4.9406564584124654e-324").unwrap());
+	expectError(parseFloat32("1e-46"), ParseError::OutOfRange);
+	expectError(parseFloat64("1e-325"), ParseError::OutOfRange);
 }

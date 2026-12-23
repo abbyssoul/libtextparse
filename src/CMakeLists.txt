@@ -12,8 +12,13 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(${PROJECT_NAME} PUBLIC libsolace::libsolace)
 
-install(TARGETS ${PROJECT_NAME}
+set_target_properties(${PROJECT_NAME} PROPERTIES EXPORT_NAME libtextparse)
+install(TARGETS ${PROJECT_NAME} EXPORT libtextparseTargets
         PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+
+set(config_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libtextparse")
+install(EXPORT libtextparseTargets NAMESPACE libtextparse:: DESTINATION "${config_dir}")
+install(FILES "${PROJECT_SOURCE_DIR}/cmake/libtextparseConfig.cmake" DESTINATION "${config_dir}")

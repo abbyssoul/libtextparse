@@ -1,10 +1,18 @@
 cmake_minimum_required(VERSION 3.15)
-project(textparse
+# A Conan build passes the version on the command line. Standalone builds can do the same.
+set(TEXTPARSE_CORE_VERSION "0.1.0")
+if(TEXTPARSE_VERSION)
+  string(REGEX MATCH "^[0-9]+[.][0-9]+[.][0-9]+" TEXTPARSE_CORE_VERSION "${TEXTPARSE_VERSION}")
+endif()
+project(textparse VERSION "${TEXTPARSE_CORE_VERSION}"
   DESCRIPTION "Exact, allocation-free parsing of text into typed values"
   LANGUAGES CXX
 )
 
-set(PROJECT_DESCRIPTION "Exact, allocation-free parsing of text into typed values")
+# With a plain cmake invocation the toolchain first loads during project().
+if(NOT TEXTPARSE_VERSION)
+  set(TEXTPARSE_VERSION "${PROJECT_VERSION}")
+endif()
 
 option(COVERAGE "Generate coverage data" OFF)
 option(SANITIZE "Enable 'sanitize' compiler flag" OFF)
@@ -20,9 +28,21 @@ set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 include(cmake/compile_flags.cmake)
 include(GNUInstallDirs)
 
-# Release builds use -Ofast, which assumes no inf or nan. Parsing floating point text has to handle both.
-if (NOT MSVC)
-    string(APPEND CMAKE_CXX_FLAGS_RELEASE " -fno-finite-math-only")
+# The feature-test macro can describe integer overloads alone. Check both floating overloads at link time.
+include(CheckCXXSourceCompiles)
+check_cxx_source_compiles([=[
+  #include <charconv>
+  int main() {
+    float f{};
+    double d{};
+    const char p[] = "1";
+    const auto a = std::from_chars(p, p + 1, f, std::chars_format::general);
+    const auto b = std::from_chars(p, p + 1, d, std::chars_format::general);
+    return a.ptr == b.ptr ? 0 : 1;
+  }
+]=] TEXTPARSE_HAS_FLOAT_FROM_CHARS)
+if(NOT TEXTPARSE_HAS_FLOAT_FROM_CHARS)
+  message(FATAL_ERROR "libtextparse requires a C++17 standard library with std::from_chars for float and double")
 endif()
 
 find_package(libsolace CONFIG REQUIRED)
@@ -32,7 +52,10 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
 # Configure the project:
-configure_file(lib${PROJECT_NAME}.pc.in lib${PROJECT_NAME}.pc @ONLY)
+if(PKG_CONFIG)
+  file(RELATIVE_PATH TEXTPARSE_PREFIX_RELATIVE "${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig" "${CMAKE_INSTALL_PREFIX}")
+  configure_file(lib${PROJECT_NAME}.pc.in lib${PROJECT_NAME}.pc @ONLY)
+endif()
 
 # ---------------------------------
 # Build project dependencies
@@ -56,7 +79,7 @@ install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
 # Install pkgconfig descriptor
 if (PKG_CONFIG)
-  install(FILES ${CMAKE_BINARY_DIR}/lib${PROJECT_NAME}.pc
+  install(FILES ${CMAKE_CURRENT_BINARY_DIR}/lib${PROJECT_NAME}.pc
       DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
 endif()
 

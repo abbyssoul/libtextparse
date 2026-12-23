@@ -35,7 +35,13 @@ int
 printAll(int argc, char const* const* argv) {
 	auto status = EXIT_SUCCESS;
 	for (int i = 2; i < argc; ++i) {
-		auto const text = StringView{argv[i]};
+		auto const input = makeStringView(argv[i]);
+		if (!input) {
+			std::cerr << "Input exceeds " << StringView::MaxSize << " bytes\n";
+			status = EXIT_FAILURE;
+			continue;
+		}
+		auto const text	  = *input;
 		auto const result = textparse::parse<T>(text);
 		if (result) {
 			std::cout << text << " -> " << *result << '\n';
@@ -56,7 +62,12 @@ main(int argc, char const* const* argv) {
 		return EXIT_FAILURE;
 	}
 
-	auto const type = StringView{argv[1]};
+	auto const input = makeStringView(argv[1]);
+	if (!input) {
+		std::cerr << "Type name is too long\n";
+		return EXIT_FAILURE;
+	}
+	auto const type = *input;
 	if (type == StringView{"bool"}) {
 		return printAll<bool>(argc, argv);
 	}

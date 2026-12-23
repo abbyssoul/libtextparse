@@ -68,6 +68,9 @@ Error makeParseError(ParseError code, Solace::StringView tag) noexcept;
  * Integers are decimal with an optional sign ('-' only for signed types, '+' for any), or hexadecimal with a
  * `0x`/`0X` prefix. A leading zero does not mean octal: "010" is ten.
  * Floating point numbers use '.' as the decimal separator, an optional exponent, and `inf`/`nan`.
+ * Both signs are accepted. Hexadecimal floats are rejected. Representable subnormals are valid.
+ * An invalid character anywhere takes precedence over overflow or underflow.
+ * The full StringView length is supported, up to 65,535 bytes.
  * Booleans are `true`/`false`, `yes`/`no`, `on`/`off` and `1`/`0`, in any letter case.
  */
 [[nodiscard]] Result<bool> parseBool(Solace::StringView text) noexcept;
