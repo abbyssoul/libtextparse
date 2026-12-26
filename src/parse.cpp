@@ -20,10 +20,12 @@
  ******************************************************************************/
 #include "textparse/parse.hpp"
 
+#include <algorithm>
+#include <array>
 #include <charconv>
+#include <concepts>
 #include <limits>
 #include <system_error>
-#include <type_traits>
 
 
 using namespace textparse;
@@ -65,8 +67,8 @@ digitValue(char c) noexcept {
 
 
 /// Words accepted as boolean values, in lower case.
-char const* const TrueWords[] = {"true", "yes", "on", "1"};
-char const* const FalseWords[] = {"false", "no", "off", "0"};
+constexpr std::array<Solace::StringLiteral, 4> TrueWords{"true", "yes", "on", "1"};
+constexpr std::array<Solace::StringLiteral, 4> FalseWords{"false", "no", "off", "0"};
 
 
 constexpr char
@@ -91,11 +93,9 @@ equalsIgnoreCase(StringView text, StringView lowerCaseWord) noexcept {
 }
 
 
-template <typename T>
+template <std::integral T>
 Result<T>
 parseInteger(StringView text, StringView tag) noexcept {
-	static_assert(std::is_integral_v<T>, "parseInteger() parses integral types only");
-
 	if (text.empty()) {
 		return makeParseError(ParseError::Empty, tag);
 	}
@@ -108,7 +108,7 @@ parseInteger(StringView text, StringView tag) noexcept {
 	if (data[0] == '+' || data[0] == '-') {
 		negative = (data[0] == '-');
 		i += 1;
-		if constexpr (std::is_unsigned_v<T>) {
+		if constexpr (std::unsigned_integral<T>) {
 			if (negative) {
 				return makeParseError(ParseError::InvalidCharacter, tag);
 			}
@@ -126,9 +126,15 @@ parseInteger(StringView text, StringView tag) noexcept {
 	}
 
 	// The largest magnitude the text may have: one more than the maximum for a negative signed value.
-	auto const limit = negative
-			? static_cast<uint64>(std::numeric_limits<T>::max()) + 1
-			: static_cast<uint64>(std::numeric_limits<T>::max());
+	auto const limit = [&]() noexcept -> uint64 {
+		if constexpr (std::signed_integral<T>) {
+			return negative
+					? static_cast<uint64>(std::numeric_limits<T>::max()) + 1
+					: static_cast<uint64>(std::numeric_limits<T>::max());
+		} else {
+			return static_cast<uint64>(std::numeric_limits<T>::max());
+		}
+	}();
 
 	uint64 value = 0;
 	bool overflow = false;
@@ -151,16 +157,18 @@ parseInteger(StringView text, StringView tag) noexcept {
 		return makeParseError(ParseError::OutOfRange, tag);
 	}
 
-	if (negative && value != 0) {
-		// -(value - 1) - 1 does not overflow, even for the smallest value of T.
-		return Ok(static_cast<T>(-static_cast<int64>(value - 1) - 1));
+	if constexpr (std::signed_integral<T>) {
+		if (negative && value != 0) {
+			// -(value - 1) - 1 does not overflow, even for the smallest value of T.
+			return Ok(static_cast<T>(-static_cast<int64>(value - 1) - 1));
+		}
 	}
 
 	return Ok(static_cast<T>(value));
 }
 
 
-template <typename T>
+template <std::floating_point T>
 Result<T>
 parseFloating(StringView text, StringView tag) noexcept {
 	if (text.empty()) {
@@ -198,15 +206,12 @@ textparse::parseBool(StringView text) noexcept {
 		return makeParseError(ParseError::Empty, "parseBool()");
 	}
 
-	for (auto const* word : TrueWords) {
-		if (equalsIgnoreCase(text, StringView{word})) {
-			return Ok(true);
-		}
+	auto const matches = [text](Solace::StringLiteral word) noexcept { return equalsIgnoreCase(text, word); };
+	if (std::ranges::any_of(TrueWords, matches)) {
+		return Ok(true);
 	}
-	for (auto const* word : FalseWords) {
-		if (equalsIgnoreCase(text, StringView{word})) {
-			return Ok(false);
-		}
+	if (std::ranges::any_of(FalseWords, matches)) {
+		return Ok(false);
 	}
 
 	return makeParseError(ParseError::InvalidCharacter, "parseBool()");

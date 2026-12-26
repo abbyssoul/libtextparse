@@ -29,6 +29,8 @@
 #include <solace/stringView.hpp>
 #include <solace/types.hpp>
 
+#include <concepts>
+
 
 namespace textparse {
 
@@ -89,44 +91,47 @@ Error makeParseError(ParseError code, Solace::StringView tag) noexcept;
 [[nodiscard]] Result<Solace::float64> parseFloat64(Solace::StringView text) noexcept;
 
 
+/// Types supported by textparse::parse<T>.
+template <typename T>
+concept Parsable =
+	std::same_as<T, bool> ||
+	std::same_as<T, Solace::int8> || std::same_as<T, Solace::int16> ||
+	std::same_as<T, Solace::int32> || std::same_as<T, Solace::int64> ||
+	std::same_as<T, Solace::uint8> || std::same_as<T, Solace::uint16> ||
+	std::same_as<T, Solace::uint32> || std::same_as<T, Solace::uint64> ||
+	std::same_as<T, Solace::float32> || std::same_as<T, Solace::float64>;
+
+
 /**
  * Convert text into a value of type T. Generic code's entry point to the functions above.
  * @tparam T One of bool, int8 to int64, uint8 to uint64, float32 or float64.
  */
-template <typename T>
+template <Parsable T>
 [[nodiscard]]
-Result<T> parse(Solace::StringView text) noexcept;
-
-template <> inline Result<bool> parse<bool>(Solace::StringView text) noexcept { return parseBool(text); }
-template <> inline Result<Solace::int8> parse<Solace::int8>(Solace::StringView text) noexcept {
-	return parseInt8(text);
-}
-template <> inline Result<Solace::int16> parse<Solace::int16>(Solace::StringView text) noexcept {
-	return parseInt16(text);
-}
-template <> inline Result<Solace::int32> parse<Solace::int32>(Solace::StringView text) noexcept {
-	return parseInt32(text);
-}
-template <> inline Result<Solace::int64> parse<Solace::int64>(Solace::StringView text) noexcept {
-	return parseInt64(text);
-}
-template <> inline Result<Solace::uint8> parse<Solace::uint8>(Solace::StringView text) noexcept {
-	return parseUInt8(text);
-}
-template <> inline Result<Solace::uint16> parse<Solace::uint16>(Solace::StringView text) noexcept {
-	return parseUInt16(text);
-}
-template <> inline Result<Solace::uint32> parse<Solace::uint32>(Solace::StringView text) noexcept {
-	return parseUInt32(text);
-}
-template <> inline Result<Solace::uint64> parse<Solace::uint64>(Solace::StringView text) noexcept {
-	return parseUInt64(text);
-}
-template <> inline Result<Solace::float32> parse<Solace::float32>(Solace::StringView text) noexcept {
-	return parseFloat32(text);
-}
-template <> inline Result<Solace::float64> parse<Solace::float64>(Solace::StringView text) noexcept {
-	return parseFloat64(text);
+inline Result<T> parse(Solace::StringView text) noexcept {
+	if constexpr (std::same_as<T, bool>) {
+		return parseBool(text);
+	} else if constexpr (std::same_as<T, Solace::int8>) {
+		return parseInt8(text);
+	} else if constexpr (std::same_as<T, Solace::int16>) {
+		return parseInt16(text);
+	} else if constexpr (std::same_as<T, Solace::int32>) {
+		return parseInt32(text);
+	} else if constexpr (std::same_as<T, Solace::int64>) {
+		return parseInt64(text);
+	} else if constexpr (std::same_as<T, Solace::uint8>) {
+		return parseUInt8(text);
+	} else if constexpr (std::same_as<T, Solace::uint16>) {
+		return parseUInt16(text);
+	} else if constexpr (std::same_as<T, Solace::uint32>) {
+		return parseUInt32(text);
+	} else if constexpr (std::same_as<T, Solace::uint64>) {
+		return parseUInt64(text);
+	} else if constexpr (std::same_as<T, Solace::float32>) {
+		return parseFloat32(text);
+	} else {
+		return parseFloat64(text);
+	}
 }
 
 

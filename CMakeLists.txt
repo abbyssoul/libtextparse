@@ -42,7 +42,7 @@ check_cxx_source_compiles([=[
   }
 ]=] TEXTPARSE_HAS_FLOAT_FROM_CHARS)
 if(NOT TEXTPARSE_HAS_FLOAT_FROM_CHARS)
-  message(FATAL_ERROR "libtextparse requires a C++17 standard library with std::from_chars for float and double")
+  message(FATAL_ERROR "libtextparse requires a C++23 standard library with std::from_chars for float and double")
 endif()
 
 find_package(libsolace CONFIG REQUIRED)

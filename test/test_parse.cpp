@@ -288,3 +288,12 @@ TEST(TestParseFloat, representableSubnormalsAndUnderflow) {
 	expectError(parseFloat32("1e-46"), ParseError::OutOfRange);
 	expectError(parseFloat64("1e-325"), ParseError::OutOfRange);
 }
+
+
+static_assert(Parsable<bool>);
+static_assert(Parsable<int8> && Parsable<int16> && Parsable<int32> && Parsable<int64>);
+static_assert(Parsable<uint8> && Parsable<uint16> && Parsable<uint32> && Parsable<uint64>);
+static_assert(Parsable<float32> && Parsable<float64>);
+static_assert(!Parsable<char const*>);
+static_assert(!Parsable<StringView>);
+static_assert(!Parsable<void>);

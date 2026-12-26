@@ -23,6 +23,8 @@
 #include <solace/errorDomain.hpp>
 #include <solace/string.hpp>
 
+#include <utility>  // std::to_underlying
+
 
 using namespace textparse;
 using Solace::ErrorDomain;
@@ -61,5 +63,5 @@ auto const parseErrorDomainRegistration = Solace::registerErrorDomain(ErrorCateg
 
 Error
 textparse::makeParseError(ParseError code, StringView tag) noexcept {
-	return Error{ErrorCategory, static_cast<int>(code), tag};
+	return Error{ErrorCategory, std::to_underlying(code), tag};
 }

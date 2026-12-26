@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Use the tested libsolace release by default. Set DEPS_SOURCE=.. to test a sibling working tree.
+# Use the pinned libsolace commit by default. Set DEPS_SOURCE=.. to test a sibling working tree.
 set -euo pipefail
 
 if [[ -n ${DEPS_SOURCE:-} ]]; then
@@ -7,16 +7,15 @@ if [[ -n ${DEPS_SOURCE:-} ]]; then
     exit
 fi
 
-ref=${DEPS_REF:-v0.5.0}
+expected=bc002cd34a39f4e9f9f6714efba8775e03205398
 dir=${DEPS_WORK:-build/deps}/libsolace
 if [[ ! -d $dir/.git ]]; then
-    git clone --quiet --branch "$ref" https://github.com/abbyssoul/libsolace.git "$dir"
+    # Keep history and tags for recipes deriving versions from git describe.
+    git clone --quiet https://github.com/abbyssoul/libsolace.git "$dir"
+    git -C "$dir" checkout --quiet --detach "${DEPS_REF:-$expected}"
 fi
-# Never export a stale or locally edited clone as the pinned release.
-if [[ $ref == v0.5.0 ]]; then
-    expected=fc4c721950f45da089aa461d969c724d42cb8bbf
-else
-    expected=$(git -C "$dir" rev-parse "$ref^{commit}")
+if [[ -n ${DEPS_REF:-} ]]; then
+    expected=$(git -C "$dir" rev-parse "$DEPS_REF^{commit}")
 fi
 if [[ $(git -C "$dir" rev-parse HEAD) != "$expected" || -n $(git -C "$dir" status --porcelain) ]]; then
     echo "Expected clean libsolace at $expected. Set DEPS_SOURCE for local changes or DEPS_WORK for a fresh clone." >&2

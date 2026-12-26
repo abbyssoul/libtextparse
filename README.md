@@ -69,7 +69,7 @@ status 1. See [parse_value.cpp](examples/parse_value.cpp) for the other supporte
 
 ## Toolchain support
 
-Use C++17, C++20 or C++23 and CMake 3.15 or later. Compiler version alone does not establish library support.
+Use C++23 or newer and CMake 3.15 or later. Compiler version alone does not establish library support.
 
 | Standard library | Floating-point conversion |
 | --- | --- |
@@ -91,12 +91,11 @@ bash ci/export-deps.sh
 make test examples
 make codecheck
 make doc
-conan create . --build=missing -s compiler.cppstd=17
+conan create . --build=missing -s compiler.cppstd=23
 ```
 
 The export script checks out the pinned libsolace release. To use local changes instead, run
 `DEPS_SOURCE=.. bash ci/export-deps.sh`. Code checks use cpplint and Cppcheck. Documentation uses Doxygen.
-Set `CPPSTD=20` or `CPPSTD=23` on the Make command line to switch standards.
 
 For a consumer, replace `VERSION` with the exact version printed by `conan create` in the
 following `conanfile.txt`. Development versions include the commit count and hash.
@@ -121,7 +120,7 @@ target_link_libraries(port PRIVATE libtextparse::libtextparse)
 ```
 
 ```sh
-conan install . -of build --build=missing -s compiler.cppstd=17
+conan install . -of build --build=missing -s compiler.cppstd=23
 cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ./build/port 5640
